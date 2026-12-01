@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>AI Resume Analyzer</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #f1f5f9;
+            margin: 0;
+            color: #243247;
+        }
+
+        header {
+            background: #173f78;
+            color: white;
+            padding: 25px;
+            text-align: center;
+        }
+
+        .container {
+            max-width: 950px;
+            margin: 25px auto;
+            padding: 15px;
+        }
+
+        .card {
+            background: white;
+            padding: 22px;
+            margin-bottom: 20px;
+            border-radius: 10px;
+            box-shadow: 0 2px 8px #dce3eb;
+        }
+
+        h2 { color: #173f78; }
+
+        button {
+            background: #2457a7;
+            color: white;
+            padding: 12px 25px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+        }
+
+        button:hover { background: #173f78; }
+
+        .dashboard {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 15px;
+        }
+
+        .stat {
+            background: #eaf2ff;
+            padding: 18px;
+            border-radius: 8px;
+            text-align: center;
+        }
+
+        .stat h2 { margin: 5px; }
+
+        .job {
+            border: 1px solid #dce3eb;
+            padding: 15px;
+            margin: 12px 0;
+            border-radius: 8px;
+        }
+
+        .skill {
+            display: inline-block;
+            background: #e0edff;
+            color: #173f78;
+            padding: 7px 12px;
+            margin: 5px;
+            border-radius: 15px;
+        }
+
+        .error { color: red; }
+    </style>
+</head>
+
+<body>
+
+<header>
+    <h1>AI Resume Analyzer</h1>
+    <p>Analyze your resume and discover suitable career opportunities</p>
+</header>
+
+<div class="container">
+
+    <div class="card">
+        <h2>Upload Your Resume</h2>
+        <p>Upload your PDF or DOCX resume to begin analysis.</p>
+
+        <form action="/analyze" method="POST"
+              enctype="multipart/form-data">
+            <input type="file" name="resume"
+                   accept=".pdf,.docx" required>
+            <br><br>
+            <button type="submit">Analyze Resume</button>
+        </form>
+
+        {% if error %}
+            <p class="error">{{ error }}</p>
+        {% endif %}
+    </div>
+
+    {% if filename %}
+
+    <div class="card">
+        <h2>Dashboard</h2>
+        <p><b>Uploaded Resume:</b> {{ filename }}</p>
+
+        <div class="dashboard">
+            <div class="stat">
+                <h2>{{ total_skills }}</h2>
+                <p>Skills Detected</p>
+            </div>
+
+            <div class="stat">
+                <h2>{{ best_job.match }}%</h2>
+                <p>Best Job Match</p>
+            </div>
+
+            <div class="stat">
+                <h2>{{ recommendations|length }}</h2>
+                <p>Recommended Roles</p>
+            </div>
+        </div>
+
+        <p><b>Best Matching Role:</b> {{ best_job.role }}</p>
+    </div>
+
+    <div class="card">
+        <h2>Resume Details</h2>
+        <h3>Detected Skills</h3>
+
+        {% if skills %}
+            {% for skill in skills %}
+                <span class="skill">{{ skill }}</span>
+            {% endfor %}
+        {% else %}
+            <p>No matching skills detected.</p>
+        {% endif %}
+    </div>
+
+    <div class="card">
+        <h2>Job Recommendations</h2>
+
+        {% for job in recommendations %}
+            <div class="job">
+                <h3>{{ job.role }}</h3>
+                <h2>{{ job.match }}% Match</h2>
+
+                <p><b>Matched Skills:</b></p>
+                {% if job.matched_skills %}
+                    {{ job.matched_skills|join(', ') }}
+                {% else %}
+                    None detected
+                {% endif %}
+
+                <p><b>Missing Skills:</b></p>
+                {% if job.missing_skills %}
+                    {{ job.missing_skills|join(', ') }}
+                {% else %}
+                    No missing skills detected
+                {% endif %}
+            </div>
+        {% endfor %}
+    </div>
+
+    <div class="card">
+        <h2>Learning Roadmap</h2>
+        <p>Learn these skills to improve your job readiness.</p>
+
+        {% if roadmap %}
+            {% for item in roadmap %}
+                <div class="job">
+                    <h3>{{ item.skill }}</h3>
+                    <p>{{ item.description }}</p>
+                </div>
+            {% endfor %}
+        {% else %}
+            <p>Great! No missing skills were identified in the top three roles.</p>
+        {% endif %}
+    </div>
+
+    <div class="card">
+        <p><b>Disclaimer:</b> Match percentages are based on keyword comparison. They are estimates, not actual hiring predictions.</p>
+    </div>
+
+    {% endif %}
+
+</div>
+
+</body>
+</html>

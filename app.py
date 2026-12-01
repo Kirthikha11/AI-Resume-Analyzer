@@ -1,416 +1,197 @@
-import streamlit as st
+from flask import Flask, render_template, request
 from pypdf import PdfReader
 from docx import Document
+from werkzeug.utils import secure_filename
 import re
 
-# --------------------------------
-# PAGE CONFIGURATION
-# --------------------------------
+app = Flask(__name__)
 
-st.set_page_config(
-    page_title="AI Resume Analyzer",
-    page_icon="📄",
-    layout="wide"
-)
-
-# --------------------------------
-# SKILLS DATABASE
-# --------------------------------
-
-skills = [
-    "Python", "Java", "C++", "C", "HTML", "CSS",
-    "JavaScript", "SQL", "React", "Machine Learning",
-    "Deep Learning", "Artificial Intelligence",
-    "Data Structures", "Problem Solving", "Git",
-    "GitHub", "Django", "Flask", "Excel",
-    "OOP", "Data Analysis", "Cloud Computing",
-    "Cybersecurity", "Networking", "Communication",
-    "Teamwork", "MongoDB", "MySQL", "Pandas",
-    "NumPy"
+SKILLS = [
+    "Python", "Java", "C++", "HTML", "CSS", "JavaScript",
+    "React", "Flask", "Django", "SQL", "MySQL", "MongoDB",
+    "Machine Learning", "Deep Learning", "Artificial Intelligence",
+    "Data Analysis", "Pandas", "NumPy", "Excel", "Power BI",
+    "Git", "GitHub", "Communication", "Teamwork",
+    "Problem Solving", "OOP", "Data Structures",
+    "Cloud Computing", "AWS"
 ]
 
-# --------------------------------
-# JOB ROLE DATABASE
-# --------------------------------
-
-job_roles = {
-    "Python Developer": [
-        "Python", "SQL", "Git", "OOP", "Problem Solving"
-    ],
-    "Web Developer": [
-        "HTML", "CSS", "JavaScript", "React", "Git"
-    ],
-    "Java Developer": [
-        "Java", "OOP", "SQL", "Data Structures", "Git"
-    ],
-    "Data Analyst": [
-        "Python", "SQL", "Excel", "Data Analysis", "Pandas"
-    ],
+JOBS = {
+    "Python Developer": ["Python", "Flask", "Django", "SQL", "Git"],
+    "Web Developer": ["HTML", "CSS", "JavaScript", "React", "SQL"],
+    "Java Developer": ["Java", "OOP", "SQL", "Data Structures", "Git"],
+    "Data Analyst": ["Python", "SQL", "Excel", "Pandas", "Power BI"],
     "AI/ML Engineer": [
-        "Python", "Machine Learning",
-        "Deep Learning", "Artificial Intelligence", "NumPy"
+        "Python", "Machine Learning", "Deep Learning",
+        "Artificial Intelligence", "NumPy"
     ]
 }
 
-# --------------------------------
-# LEARNING ROADMAP
-# --------------------------------
-
-roadmaps = {
-    "Python Developer": [
-        "Learn Python basics and functions",
-        "Practice Object-Oriented Programming",
-        "Learn SQL and databases",
-        "Study Data Structures",
-        "Build a Python project"
-    ],
-    "Web Developer": [
-        "Learn HTML fundamentals",
-        "Learn CSS and webpage design",
-        "Learn JavaScript",
-        "Study React basics",
-        "Build a portfolio website"
-    ],
-    "Java Developer": [
-        "Learn Java programming",
-        "Practice Object-Oriented Programming",
-        "Study Data Structures",
-        "Learn SQL",
-        "Build a Java application"
-    ],
-    "Data Analyst": [
-        "Learn Python basics",
-        "Practice SQL queries",
-        "Learn Excel",
-        "Study Pandas and data analysis",
-        "Build a data analysis project"
-    ],
-    "AI/ML Engineer": [
-        "Learn Python programming",
-        "Study basic mathematics and statistics",
-        "Learn NumPy and Pandas",
-        "Understand Machine Learning",
-        "Build a simple ML project"
-    ]
+ROADMAP = {
+    "Python": "Learn Python basics and practice coding.",
+    "Java": "Learn Java programming and OOP concepts.",
+    "HTML": "Learn webpage structure using HTML.",
+    "CSS": "Practice webpage styling using CSS.",
+    "JavaScript": "Learn JavaScript fundamentals.",
+    "React": "Learn React components and hooks.",
+    "Flask": "Build web applications using Flask.",
+    "Django": "Learn Django framework basics.",
+    "SQL": "Practice SQL queries and databases.",
+    "Machine Learning": "Study machine learning algorithms.",
+    "Deep Learning": "Learn neural networks.",
+    "Artificial Intelligence": "Study AI concepts and applications.",
+    "Data Analysis": "Practice data cleaning and analysis.",
+    "Pandas": "Learn data handling using Pandas.",
+    "NumPy": "Practice numerical computing.",
+    "Excel": "Learn formulas, charts and data analysis.",
+    "Power BI": "Create dashboards using Power BI.",
+    "Git": "Practice Git and version control.",
+    "GitHub": "Learn to manage projects on GitHub.",
+    "OOP": "Study classes, objects and inheritance.",
+    "Data Structures": "Practice arrays, stacks, queues and trees.",
+    "MySQL": "Learn database design and queries.",
+    "MongoDB": "Learn NoSQL database operations.",
+    "AWS": "Study cloud services and deployment.",
+    "Cloud Computing": "Learn cloud computing basics.",
+    "Communication": "Practice speaking and presentation skills.",
+    "Teamwork": "Work on group projects.",
+    "Problem Solving": "Practice coding problems regularly."
 }
 
-# --------------------------------
-# SIDEBAR
-# --------------------------------
 
-st.sidebar.title("📄 AI Resume Analyzer")
+def extract_text(file):
+    filename = file.filename.lower()
 
-st.sidebar.write(
-    "Your simple career guidance assistant"
-)
-
-st.sidebar.divider()
-
-st.sidebar.write("Features:")
-st.sidebar.write("✓ Resume Analysis")
-st.sidebar.write("✓ Skill Detection")
-st.sidebar.write("✓ Job Recommendations")
-st.sidebar.write("✓ Match Percentage")
-st.sidebar.write("✓ Missing Skills")
-st.sidebar.write("✓ Learning Roadmap")
-
-# --------------------------------
-# MAIN PAGE
-# --------------------------------
-
-st.title("📄 AI Resume Analyzer")
-
-st.write(
-    "Upload your resume to discover your skills "
-    "and suitable career opportunities."
-)
-
-st.divider()
-
-# --------------------------------
-# RESUME UPLOAD
-# --------------------------------
-
-resume = st.file_uploader(
-    "Upload your Resume (PDF or DOCX)",
-    type=["pdf", "docx"]
-)
-
-if resume is not None:
-
-    try:
-
-        # --------------------------------
-        # EXTRACT TEXT
-        # --------------------------------
-
-        if resume.name.lower().endswith(".pdf"):
-
-            reader = PdfReader(resume)
-
-            resume_text = ""
-
-            for page in reader.pages:
-                resume_text += page.extract_text() or ""
-
-        else:
-
-            document = Document(resume)
-
-            resume_text = "\n".join(
-                paragraph.text
-                for paragraph in document.paragraphs
-            )
-
-        if not resume_text.strip():
-
-            st.error(
-                "No readable text found. Please upload another resume."
-            )
-
-            st.stop()
-
-        st.success("Resume uploaded and analyzed successfully!")
-
-        # --------------------------------
-        # DETECT SKILLS
-        # --------------------------------
-
-        found_skills = []
-
-        for skill in skills:
-
-            pattern = (
-                r"(?<![a-zA-Z0-9])"
-                + re.escape(skill)
-                + r"(?![a-zA-Z0-9])"
-            )
-
-            if re.search(pattern, resume_text, re.IGNORECASE):
-
-                found_skills.append(skill)
-
-        # --------------------------------
-        # CALCULATE JOB MATCHES
-        # --------------------------------
-
-        results = []
-
-        for role, required_skills in job_roles.items():
-
-            matched = [
-                skill for skill in required_skills
-                if skill in found_skills
-            ]
-
-            missing = [
-                skill for skill in required_skills
-                if skill not in found_skills
-            ]
-
-            percentage = (
-                len(matched) / len(required_skills)
-            ) * 100
-
-            results.append({
-                "role": role,
-                "percentage": percentage,
-                "matched": matched,
-                "missing": missing
-            })
-
-        results.sort(
-            key=lambda item: item["percentage"],
-            reverse=True
+    if filename.endswith(".pdf"):
+        reader = PdfReader(file)
+        return " ".join(
+            page.extract_text() or "" for page in reader.pages
         )
 
-        # --------------------------------
-        # DASHBOARD
-        # --------------------------------
-
-        st.header("📊 Resume Dashboard")
-
-        col1, col2, col3 = st.columns(3)
-
-        col1.metric(
-            "Skills Detected",
-            len(found_skills)
+    if filename.endswith(".docx"):
+        document = Document(file)
+        return " ".join(
+            paragraph.text for paragraph in document.paragraphs
         )
 
-        col2.metric(
-            "Job Roles Checked",
-            len(job_roles)
+    return ""
+
+
+def analyze_resume(text):
+    detected = []
+
+    for skill in SKILLS:
+        pattern = (
+            r"(?<![a-zA-Z0-9])"
+            + re.escape(skill)
+            + r"(?![a-zA-Z0-9])"
         )
 
-        col3.metric(
-            "Top Job Match",
-            f"{results[0]['percentage']:.0f}%"
+        if re.search(pattern, text, re.IGNORECASE):
+            detected.append(skill)
+
+    recommendations = []
+
+    for role, required_skills in JOBS.items():
+
+        matched = [
+            skill for skill in required_skills
+            if skill in detected
+        ]
+
+        missing = [
+            skill for skill in required_skills
+            if skill not in detected
+        ]
+
+        percentage = round(
+            len(matched) / len(required_skills) * 100
         )
 
-        st.divider()
+        recommendations.append({
+            "role": role,
+            "match": percentage,
+            "matched_skills": matched,
+            "missing_skills": missing
+        })
 
-        # --------------------------------
-        # TABS
-        # --------------------------------
-
-        tab1, tab2, tab3 = st.tabs([
-            "📃 Resume Details",
-            "💼 Job Recommendations",
-            "🗺️ Learning Roadmap"
-        ])
-
-        # --------------------------------
-        # TAB 1: RESUME DETAILS
-        # --------------------------------
-
-        with tab1:
-
-            st.subheader("Extracted Resume Text")
-
-            st.text_area(
-                "Resume Content",
-                resume_text,
-                height=200
-            )
-
-            st.subheader("🎯 Skills Detected")
-
-            if found_skills:
-
-                for skill in found_skills:
-
-                    st.success("✓ " + skill)
-
-            else:
-
-                st.warning("No matching skills found.")
-
-            st.write(
-                "Total Skills Found: "
-                + str(len(found_skills))
-            )
-
-        # --------------------------------
-        # TAB 2: JOB RECOMMENDATIONS
-        # --------------------------------
-
-        with tab2:
-
-            st.subheader("Top 3 Recommended Job Roles")
-
-            for result in results[:3]:
-
-                st.write("### " + result["role"])
-
-                st.progress(
-                    int(result["percentage"])
-                )
-
-                st.write(
-                    f"Resume Match: {result['percentage']:.1f}%"
-                )
-
-                st.write(
-                    "Matched Skills: "
-                    + (
-                        ", ".join(result["matched"])
-                        or "None"
-                    )
-                )
-
-            st.divider()
-
-            st.subheader("📌 Missing Skills Analysis")
-
-            selected_role = st.selectbox(
-                "Choose a job role",
-                list(job_roles.keys())
-            )
-
-            selected_result = next(
-                item for item in results
-                if item["role"] == selected_role
-            )
-
-            st.write(
-                "Match Percentage: "
-                + f"{selected_result['percentage']:.1f}%"
-            )
-
-            if selected_result["missing"]:
-
-                st.warning("Skills to improve:")
-
-                for skill in selected_result["missing"]:
-
-                    st.write("• " + skill)
-
-            else:
-
-                st.success(
-                    "All listed skills are present in your resume!"
-                )
-
-        # --------------------------------
-        # TAB 3: LEARNING ROADMAP
-        # --------------------------------
-
-        with tab3:
-
-            st.subheader("🗺️ Personalized Learning Roadmap")
-
-            roadmap_role = st.selectbox(
-                "Choose your career goal",
-                list(roadmaps.keys())
-            )
-
-            st.write(
-                "Your suggested learning steps for "
-                + roadmap_role
-            )
-
-            for number, step in enumerate(
-                roadmaps[roadmap_role],
-                start=1
-            ):
-
-                st.write(
-                    str(number) + ". " + step
-                )
-
-        # --------------------------------
-        # DISCLAIMER
-        # --------------------------------
-
-        st.divider()
-
-        st.caption(
-            "Note: Job matching percentages are based on "
-            "keyword comparison. They are estimates and "
-            "not actual hiring predictions."
-        )
-
-    except Exception as error:
-
-        st.error(
-            "Unable to analyze this resume. "
-            "Please check the file and try again."
-        )
-
-        st.caption(str(error))
-
-else:
-
-    st.info(
-        "Please upload your resume to start the analysis."
+    recommendations.sort(
+        key=lambda item: item["match"],
+        reverse=True
     )
 
-# --------------------------------
-# FOOTER
-# --------------------------------
+    return detected, recommendations
 
-st.divider()
 
-st.caption(
-    "AI Resume Analyzer | Student Project"
-)
+@app.route("/")
+def home():
+    return render_template("index.html")
+
+
+@app.route("/analyze", methods=["POST"])
+def analyze():
+    file = request.files.get("resume")
+
+    if not file or not file.filename:
+        return render_template(
+            "index.html",
+            error="Please upload your resume."
+        )
+
+    filename = secure_filename(file.filename)
+
+    if not filename.lower().endswith((".pdf", ".docx")):
+        return render_template(
+            "index.html",
+            error="Please upload a PDF or DOCX file."
+        )
+
+    try:
+        text = extract_text(file)
+
+        if not text.strip():
+            return render_template(
+                "index.html",
+                error="No readable text found in this resume."
+            )
+
+        skills, recommendations = analyze_resume(text)
+
+        best_job = recommendations[0] if recommendations else None
+
+        roadmap_skills = []
+
+        for job in recommendations[:3]:
+            for skill in job["missing_skills"]:
+                if skill not in roadmap_skills:
+                    roadmap_skills.append(skill)
+
+        roadmap = [
+            {
+                "skill": skill,
+                "description": ROADMAP.get(
+                    skill, "Practice this skill through projects."
+                )
+            }
+            for skill in roadmap_skills
+        ]
+
+        return render_template(
+            "index.html",
+            filename=filename,
+            skills=skills,
+            recommendations=recommendations,
+            best_job=best_job,
+            total_skills=len(skills),
+            roadmap=roadmap
+        )
+
+    except Exception:
+        return render_template(
+            "index.html",
+            error="Unable to read this resume. Please try another file."
+        )
+
+
+if __name__ == "__main__":
+    app.run(debug=True)
